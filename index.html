@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>朝活！Python勉強会 - 関数の極意</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Noto+Sans+JP:wght@400;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        /* Base Styling */
+        :root {
+            --slide-scale: 1; /* デフォルトの倍率 */
+        }
+
+        * { box-sizing: border-box; }
+        body { 
+            margin: 0; 
+            padding: 0; 
+            background-color: #f1f5f9; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center;
+            min-height: 100vh;
+            font-family: 'Noto Sans JP', sans-serif; 
+            overflow: hidden; 
+        }
+
+        /* Slide Visibility Logic */
+        .slide-container {
+            display: none; 
+            width: 1280px; height: 720px;
+            background-color: #ffffff;
+            color: #1e293b;
+            position: relative;
+            overflow: hidden;
+            flex-direction: column;
+            padding: 60px 80px;
+            box-shadow: 0 40px 100px rgba(0,0,0,0.1);
+            border-radius: 12px;
+            
+            /* 倍率と位置をCSS変数で一括管理 */
+            transform: scale(var(--slide-scale));
+            transform-origin: center center;
+        }
+
+        .slide-container.active {
+            display: flex;
+            animation: slideFadeIn 0.4s ease-out forwards;
+        }
+
+        /* アニメーション中に scale がリセットされないよう、
+           var(--slide-scale) を含めた状態で定義します
+        */
+        @keyframes slideFadeIn {
+            from { 
+                opacity: 0; 
+                transform: scale(var(--slide-scale)) translateY(20px); 
+            }
+            to { 
+                opacity: 1; 
+                transform: scale(var(--slide-scale)) translateY(0); 
+            }
+        }
+
+        .slide-container::after {
+            content: ""; position: absolute; bottom: 0; left: 0; width: 100%; height: 8px;
+            background: linear-gradient(90deg, #3b82f6, #60a5fa);
+        }
+
+        h1, h2, h3 { margin: 0; font-family: 'Inter', 'Noto Sans JP', sans-serif; }
+        .slide-title { font-size: 48px; font-weight: 700; color: #0f172a; margin-bottom: 40px; letter-spacing: -0.02em; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; width: 100%; text-align: left; position: relative; z-index: 2; }
+        .content-area { flex-grow: 1; display: flex; flex-direction: column; justify-content: center; width: 100%; position: relative; z-index: 2; }
+
+        /* Navigation Controls */
+        .nav-wrapper {
+            position: fixed;
+            bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            padding: 10px 20px;
+            border-radius: 50px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border: 1px solid rgba(255,255,255,0.4);
+            z-index: 100;
+        }
+
+        .nav-btn {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #3b82f6;
+            font-size: 16px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .nav-btn:hover {
+            background: #3b82f6;
+            color: #ffffff;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(59, 130, 246, 0.3);
+        }
+
+        .nav-btn:active {
+            transform: translateY(0);
+        }
+
+        .nav-btn:disabled {
+            opacity: 0.2;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+
+        .slide-counter {
+            font-family: 'Inter', sans-serif;
+            font-weight: 700;
+            color: #475569;
+            min-width: 80px;
+            text-align: center;
+            font-size: 15px;
+            letter-spacing: 0.05em;
+        }
+
+        /* Code Block Styling */
+        pre {
+            background-color: #0f172a; color: #f8fafc;
+            padding: 30px; border-radius: 12px;
+            font-family: 'Fira Code', monospace; font-size: 22px; line-height: 1.5;
+            margin: 0; border: 1px solid #1e293b;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .code-keyword { color: #c678dd; }
+        .code-func { color: #61afef; }
+        .code-string { color: #98c379; }
+        .code-comment { color: #676f7d; font-style: italic; }
+
+        /* Layouts */
+        .two-column { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: start; width: 100%; }
+        .tile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; width: 100%; }
+        .tile { background: #f8fafc; border: 1px solid #e2e8f0; padding: 40px; border-radius: 16px; border-top: 4px solid #3b82f6; }
+        .tile h3 { font-size: 26px; color: #1e40af; margin-bottom: 15px; }
+        .tile p { font-size: 18px; color: #475569; line-height: 1.6; }
+
+        /* Utilities */
+        .bullet-list { list-style: none; padding: 0; margin: 0; }
+        .bullet-list li { position: relative; padding-left: 45px; margin-bottom: 25px; font-size: 24px; color: #334155; line-height: 1.4; }
+        .bullet-list li::before {
+            content: "\f058"; font-family: "Font Awesome 6 Free"; font-weight: 900;
+            position: absolute; left: 0; color: #3b82f6; font-size: 24px; top: 4px;
+        }
+        .highlight { color: #2563eb; font-weight: 700; background: rgba(37, 99, 235, 0.05); padding: 2px 6px; border-radius: 4px; }
+        .accent-box { background: #eff6ff; border-left: 6px solid #3b82f6; padding: 40px; border-radius: 0 12px 12px 0; margin-top: 30px; }
+        .stat-value { font-size: 140px; font-weight: 700; color: #3b82f6; line-height: 1; letter-spacing: -0.05em; }
+
+        /* Responsive scaling */
+        @media (max-width: 1320px) {
+            :root { --slide-scale: 0.8; }
+        }
+        @media (max-width: 1050px) {
+            :root { --slide-scale: 0.6; }
+        }
+        @media (max-width: 800px) {
+            :root { --slide-scale: 0.45; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Slide 1: Title -->
+<section class="slide-container active" style="background-color: #0f172a; color: white; align-items: center; justify-content: center; text-align: center;">
+    <h2 style="font-size: 32px; color: #60a5fa; margin-bottom: 15px; letter-spacing: 0.1em; font-weight: 400;">朝活！Python勉強会</h2>
+    <h1 style="font-size: 96px; color: white; margin-bottom: 30px; font-weight: 700; letter-spacing: -0.02em;">関数の極意</h1>
+    <p style="font-size: 32px; opacity: 0.7; max-width: 800px; margin: 0 auto 60px;">汎用的な設計と「組み合わせ」がもたらす再利用性</p>
+    <div style="width: 120px; height: 4px; background: #3b82f6; margin: 0 auto;"></div>
+</section>
+
+<!-- Slide 2: Recap Intro -->
+<section class="slide-container">
+    <div class="content-area" style="align-items: center; text-align: center;">
+        <div style="color: #3b82f6; font-size: 48px; margin-bottom: 30px;"><i class="fa-solid fa-clock-rotate-left"></i></div>
+        <h2 style="font-size: 72px; color: #0f172a;">Part 1: 復習</h2>
+        <p style="font-size: 32px; color: #64748b; margin-top: 10px;">なぜ「汎用的な名前」にこだわるのか？</p>
+    </div>
+</section>
+
+<!-- Slide 3: Comparison -->
+<section class="slide-container">
+    <h2 class="slide-title">「具体的」か「抽象的」か</h2>
+    <div class="content-area">
+        <div class="two-column">
+            <div>
+                <h3 style="font-size: 24px; margin-bottom: 20px; color: #64748b;">その場限りの計算（関数なし）</h3>
+                <pre>
+study_data = [85, 92, 78]
+total = 0
+<span class="code-keyword">for</span> n <span class="code-keyword">in</span> study_data:
+    total = total + n
+<span class="code-func">print</span>(total)</pre>
+                <p style="margin-top: 20px; font-size: 20px;">具体的で<span class="highlight">可読性が高い</span></p>
+            </div>
+            <div>
+                <h3 style="font-size: 24px; margin-bottom: 20px; color: #3b82f6;">道具の作成（関数あり）</h3>
+                <pre>
+<span class="code-keyword">def</span> <span class="code-func">my_sum</span>(numbers):
+    total = 0
+    <span class="code-keyword">for</span> n <span class="code-keyword">in</span> numbers:
+        total = total + n
+    <span class="code-keyword">return</span> total</pre>
+                <p style="margin-top: 20px; font-size: 20px;">何でも入る箱にして<span class="highlight">再利用性</span>を出す</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Slide 4: Reasoning -->
+<section class="slide-container">
+    <h2 class="slide-title">予測不能な未来への備え</h2>
+    <div class="content-area" style="text-align: center; max-width: 900px; margin: 0 auto;">
+        <h3 style="font-size: 36px; margin-bottom: 30px;">突如現れる「お小遣い」の計算</h3>
+        <p style="font-size: 28px; line-height: 1.6; margin-bottom: 40px;">
+            今日書いたコードが、明日も「勉強」のためだけに使われるとは限りません。
+        </p>
+        <div class="accent-box" style="text-align: left;">
+            <p style="font-size: 26px; color: #1e40af; line-height: 1.5; margin-bottom: 15px;">
+                <strong>お小遣いの計算にお小遣いリストを渡したとき、<br>関数内の変数名が「study_data」だったら？</strong>
+            </p>
+            <p style="font-size: 24px; color: #b91c1c; font-weight: 700;">
+                → プログラムの<span style="text-decoration: underline;">可読性が低下し</span>、読み手が混乱します。
+            </p>
+        </div>
+    </div>
+</section>
+
+<!-- Slide 5: DRY Principle -->
+<section class="slide-container">
+    <h2 class="slide-title">メンテナンスコストを最小化する</h2>
+    <div class="content-area">
+        <div class="two-column">
+            <div>
+                <p style="font-size: 24px; color: #ef4444; font-weight: 700; margin-bottom: 20px;">× 非効率なアプローチ</p>
+                <ul class="bullet-list" style="opacity: 0.6;">
+                    <li>用途ごとに似た関数を量産する</li>
+                    <li>同じ計算式をコピペで増やす</li>
+                    <li>修正時にすべての箇所を直す</li>
+                </ul>
+            </div>
+            <div>
+                <p style="font-size: 24px; color: #22c55e; font-weight: 700; margin-bottom: 20px;">○ 効率的なアプローチ</p>
+                <ul class="bullet-list">
+                    <li><span class="highlight">汎用的な名前</span>で道具を1つ作る</li>
+                    <li>計算手順を一箇所に閉じ込める</li>
+                    <li>修正は「my_sum」内部だけで完了</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Slide 6: Part 2 Intro -->
+<section class="slide-container" style="background-color: #f8fafc;">
+    <div class="content-area" style="align-items: center; text-align: center;">
+        <div style="color: #3b82f6; font-size: 48px; margin-bottom: 30px;"><i class="fa-solid fa-puzzle-piece"></i></div>
+        <h2 style="font-size: 72px; color: #0f172a;">Part 2: 本題</h2>
+        <p style="font-size: 32px; color: #3b82f6; margin-top: 10px;">「部品」を組み合わせて、より高度な道具を</p>
+    </div>
+</section>
+
+<!-- Slide 7: Composition Implementation -->
+<section class="slide-container">
+    <h2 class="slide-title">既存の道具を「再利用」する</h2>
+    <div class="content-area">
+        <div class="two-column" style="grid-template-columns: 0.8fr 1.2fr; align-items: center;">
+            <div>
+                <h3 style="font-size: 32px; margin-bottom: 25px;">「平均」は「合計」から作る</h3>
+                <p style="font-size: 24px; line-height: 1.6;">
+                    平均の計算には合計が必要です。すでに作った「my_sum」を呼び出しましょう。
+                </p>
+            </div>
+            <div>
+                <pre>
+<span class="code-keyword">def</span> <span class="code-func">my_average</span>(numbers):
+    <span class="code-comment"># ① すでに作った部品にお願いする</span>
+    total = <span class="code-func">my_sum</span>(numbers)
+    
+    <span class="code-comment"># ② 合計を個数で割る</span>
+    <span class="code-keyword">return</span> total / <span class="code-func">len</span>(numbers)</pre>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Slide 8: Benefits Tile -->
+<section class="slide-container">
+    <h2 class="slide-title">構造化プログラミングのメリット</h2>
+    <div class="content-area">
+        <div class="tile-grid">
+            <div class="tile">
+                <div style="font-size: 40px; color: #3b82f6; margin-bottom: 15px;"><i class="fa-solid fa-bolt-lightning"></i></div>
+                <h3>開発の高速化</h3>
+                <p>既存の部品を組み合わせることで、複雑な機能をゼロから作る必要がなくなります。</p>
+            </div>
+            <div class="tile">
+                <div style="font-size: 40px; color: #3b82f6; margin-bottom: 15px;"><i class="fa-solid fa-check-double"></i></div>
+                <h3>信頼性の継承</h3>
+                <p>テスト済みの部品を使うため、バグが混入するリスクを最小化できます。</p>
+            </div>
+            <div class="tile">
+                <div style="font-size: 40px; color: #3b82f6; margin-bottom: 15px;"><i class="fa-solid fa-arrows-up-to-line"></i></div>
+                <h3>一括メンテナンス</h3>
+                <p>「my_sum」を改善すれば、それを使っている全ての関数が自動的に向上します。</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Slide 9: Summary -->
+<section class="slide-container">
+    <h2 class="slide-title">本日のマインドセット</h2>
+    <div class="content-area">
+        <div class="two-column" style="grid-template-columns: 0.8fr 1.2fr; align-items: center;">
+            <div style="text-align: center; border-right: 2px solid #e2e8f0;">
+                <p style="font-size: 24px; color: #64748b; margin-bottom: 10px;">関数の思想</p>
+                <div class="stat-value">1 : N</div>
+                <p style="font-size: 22px; color: #3b82f6; font-weight: 700;">One Logic, Infinite Uses</p>
+            </div>
+            <div style="padding-left: 40px;">
+                <ul class="bullet-list">
+                    <li>関数は手順にのみ特化する</li>
+                    <li>汎用的な名前で将来に対応させる</li>
+                    <li>小さな道具を組み合わせて価値を生む</li>
+                    <li>「一から書かない」ことが美学</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Slide 10: Q&A -->
+<section class="slide-container" style="background-color: #0f172a; color: white; text-align: center;">
+    <div class="content-area">
+        <h2 style="font-size: 80px; color: white; margin-bottom: 20px;">ご質問はありますか？</h2>
+        <p style="font-size: 32px; opacity: 0.8; margin-bottom: 60px;">汎用性と組み合わせをマスターして、Pythonを楽しもう！</p>
+        <div style="display: inline-block; padding: 20px 40px; border: 2px solid rgba(255,255,255,0.2); border-radius: 40px;">
+            <span style="font-size: 24px; color: #60a5fa;">朝活！Python勉強会：関数編 終了</span>
+        </div>
+    </div>
+</section>
+
+<!-- Controls Overlay -->
+<div class="nav-wrapper">
+    <button class="nav-btn" id="prevBtn" title="前のスライド (←)">
+        <i class="fa-solid fa-chevron-left"></i>
+    </button>
+    <div class="slide-counter" id="slideCounter">1 / 10</div>
+    <button class="nav-btn" id="nextBtn" title="次のスライド (→)">
+        <i class="fa-solid fa-chevron-right"></i>
+    </button>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const slides = document.querySelectorAll('.slide-container');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const counter = document.getElementById('slideCounter');
+        
+        let currentSlideIndex = 0;
+
+        function updateSlides() {
+            slides.forEach((slide, index) => {
+                slide.classList.toggle('active', index === currentSlideIndex);
+            });
+
+            prevBtn.disabled = (currentSlideIndex === 0);
+            nextBtn.disabled = (currentSlideIndex === slides.length - 1);
+            counter.innerText = `${currentSlideIndex + 1} / ${slides.length}`;
+        }
+
+        function nextSlide() {
+            if (currentSlideIndex < slides.length - 1) {
+                currentSlideIndex++;
+                updateSlides();
+            }
+        }
+
+        function prevSlide() {
+            if (currentSlideIndex > 0) {
+                currentSlideIndex--;
+                updateSlides();
+            }
+        }
+
+        nextBtn.addEventListener('click', nextSlide);
+        prevBtn.addEventListener('click', prevSlide);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') {
+                e.preventDefault();
+                nextSlide();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                prevSlide();
+            }
+        });
+
+        updateSlides();
+    });
+</script>
+
+</body>
+</html>
